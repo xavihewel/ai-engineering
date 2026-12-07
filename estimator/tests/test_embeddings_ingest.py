@@ -8,6 +8,8 @@ from app.embedding_pipeline.router import ingest
 from app.embedding_pipeline.schemas import Chunk, EmbeddedChunk, IngestRequest
 from app.persistence.models import ChunkRow, DocumentRow
 
+pytestmark = pytest.mark.asyncio
+
 
 class Session:
     def __init__(self, existing=None, fail_commit=False):
