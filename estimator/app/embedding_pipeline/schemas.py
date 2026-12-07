@@ -78,20 +78,15 @@ class EmbeddedChunk(Chunk):
 class IngestRequest(BaseModel):
     """Payload for ``POST /embeddings/ingest``."""
 
-    budgets: list[Budget] = Field(min_length=1, description="Budgets to chunk and embed.")
-
-
-class IngestStats(BaseModel):
-    """Aggregate counters returned with an ingest response."""
-
-    total_budgets: int = Field(ge=0)
-    total_chunks: int = Field(ge=0)
-    total_tokens: int = Field(ge=0)
-    estimated_cost_usd: float = Field(ge=0.0)
+    source_path: str
+    document_type: str
+    content: dict
 
 
 class IngestResponse(BaseModel):
-    """Response for ``POST /embeddings/ingest``."""
+    """Result of persisting an embedded document."""
 
-    chunks: list[EmbeddedChunk]
-    stats: IngestStats
+    document_id: int
+    chunks_created: int
+    embedding_dimension: int
+    ingestion_time_ms: int

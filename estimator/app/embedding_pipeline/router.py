@@ -1,60 +1,96 @@
-"""HTTP layer for the embedding pipeline.
-
-Thin router: it orchestrates chunker -> embedder -> response assembly and maps
-failures to status codes. No business logic lives here.
-"""
+"""HTTP layer for the embedding pipeline."""
 
 from __future__ import annotations
 
+import time
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_chunker, get_embedder
 from app.embedding_pipeline.chunker import JSONStructuralChunker
-from app.embedding_pipeline.embedder import OpenAIEmbedder, estimated_cost_usd
-from app.embedding_pipeline.schemas import IngestRequest, IngestResponse, IngestStats
+from app.embedding_pipeline.embedder import OpenAIEmbedder
+from app.embedding_pipeline.schemas import Budget, IngestRequest, IngestResponse
+from app.persistence.async_database import get_async_session
+from app.persistence.models import ChunkRow, DocumentRow
 
 log = structlog.get_logger()
-
 router = APIRouter(prefix="/embeddings", tags=["embeddings"])
 
 
 @router.post("/ingest", response_model=IngestResponse)
-def ingest(
+async def ingest(
     request: IngestRequest,
     chunker: JSONStructuralChunker = Depends(get_chunker),
     embedder: OpenAIEmbedder | None = Depends(get_embedder),
-) -> IngestResponse:
-    """Chunk the budgets, embed every chunk, and return vectors + stats."""
+    session: AsyncSession = Depends(get_async_session),
+) -> IngestResponse | JSONResponse:
+    """Persist a budget and its embedded chunks atomically."""
+    started = time.perf_counter()
     if embedder is None:
-        # No OPENAI_API_KEY configured. Generic message to the client, detail logged.
         log.error("embeddings_ingest_failed", reason="embedder_unavailable")
         raise HTTPException(status_code=500, detail="Embedding service is not available.")
 
-    chunks = chunker.chunk(request.budgets)
-    log.info(
-        "embeddings_ingest_received",
-        total_budgets=len(request.budgets),
-        total_chunks=len(chunks),
-    )
-
     try:
-        embedded = embedder.embed_many(chunks)
-    except Exception as exc:  # noqa: BLE001 — any embedding-API failure becomes a 500.
-        log.error(
-            "embeddings_ingest_failed",
-            reason="embedding_api_error",
-            error_type=type(exc).__name__,
-            error=str(exc)[:300],
-        )
-        raise HTTPException(status_code=500, detail="Failed to generate embeddings.") from exc
+        async with session.begin():
+            existing_id = await session.scalar(
+                select(DocumentRow.id).where(DocumentRow.source_path == request.source_path).limit(1)
+            )
+            if existing_id is not None:
+                return JSONResponse(
+                    status_code=409,
+                    content={"detail": "Document already ingested", "document_id": existing_id},
+                )
+            try:
+                budget = Budget.model_validate(request.content)
+            except ValidationError as exc:
+                raise HTTPException(
+                    status_code=422, detail=jsonable_encoder(exc.errors(), custom_encoder={ValueError: str})
+                ) from exc
 
-    total_tokens = sum(chunk.token_count for chunk in embedded)
-    stats = IngestStats(
-        total_budgets=len(request.budgets),
-        total_chunks=len(embedded),
-        total_tokens=total_tokens,
-        estimated_cost_usd=estimated_cost_usd(total_tokens),
+            document = DocumentRow(
+                source_path=request.source_path,
+                document_type=request.document_type,
+                metadata_={
+                    "budget_id": budget.budget_id,
+                    "client_sector": budget.client_metadata.sector,
+                    "year": budget.year,
+                    "main_technology": budget.main_technology,
+                },
+            )
+            session.add(document)
+            await session.flush()
+            chunks = chunker.chunk([budget])
+            embedded = await run_in_threadpool(embedder.embed_many, chunks)
+            if len(embedded) != len(chunks) or not embedded:
+                raise ValueError("Embedding result does not match the input chunks")
+            session.add_all([
+                ChunkRow(
+                    document_id=document.id,
+                    chunk_type="budget_component",
+                    content=chunk.text,
+                    embedding=chunk.embedding,
+                    metadata_={**chunk.metadata, "chunk_id": chunk.chunk_id},
+                )
+                for chunk in embedded
+            ])
+            document_id = document.id
+            dimension = len(embedded[0].embedding)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.exception("embeddings_ingest_failed", error_type=type(exc).__name__)
+        raise HTTPException(status_code=500, detail="Failed to ingest document.") from exc
+
+    return IngestResponse(
+        document_id=document_id,
+        chunks_created=len(embedded),
+        embedding_dimension=dimension,
+        ingestion_time_ms=int((time.perf_counter() - started) * 1000),
     )
-    log.info("embeddings_ingest_done", **stats.model_dump())
-    return IngestResponse(chunks=embedded, stats=stats)
