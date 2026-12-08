@@ -264,3 +264,33 @@ Los resultados de las tres parejas de validación del enunciado están en [`app/
 ---
 
 > Este proyecto forma parte del **Master en AI Engineering** y es la base sobre la que se construye en directo el resto de la Sesión 04 (output estructurado, guardrails, cache semántico) y de la Sesión 05 (compresión avanzada de memoria con anclas, tier dinámico, patrón Actor-Critic-Boss).
+
+## Sesión 08 — Persistencia vectorial con pgvector
+
+### Decisiones de diseño
+
+**(a) Dos tablas (`documents` y `chunks`) en lugar de una.** Un presupuesto produce N chunks (en el corpus de ejemplo, 15 presupuestos generan 52 chunks). Con una sola tabla, la metadata del documento se duplicaría en cada fila, habría que mantenerla coherente en N filas y se perdería la integridad referencial. Con dos tablas y `ON DELETE CASCADE`, eliminar un presupuesto elimina automáticamente todos sus chunks.
+
+**(b) `metadata` como JSONB en lugar de columnas.** La metadata estable que se consulta de forma estructurada (tipo de documento, tipo de chunk, fechas) va en columnas tipadas. La metadata variable o que el chunker puede enriquecer (tags, scope, tecnologías mencionadas) va en JSONB, en ambas tablas. El índice GIN `ix_chunks_metadata_gin` permite consultar por claves arbitrarias sin migrar el schema cada vez.
+
+**(c) `cosine_distance` (operador `<=>`) y no L2 ni inner product.** Los embeddings de `text-embedding-3-small` están normalizados, así que coseno e inner product producen el mismo ranking. Usamos coseno por ser la convención más común en RAG y, sobre todo, para que cuando se añada el índice HNSW con `vector_cosine_ops` el operador de la query y la operator class del índice estén alineados. Si no lo están, Postgres ignora el índice sin avisar y cae a sequential scan.
+
+**(d) Sin índice vectorial, deliberadamente.** Con el volumen del corpus de ejemplo (decenas de documentos, cientos de chunks) el sequential scan es aceptable: en `output_examples.txt` cada búsqueda tarda unos 170–180 ms, incluida la llamada a OpenAI para embedear la query. Esta latencia sin índice es la línea base para comparar cuando se añada HNSW.
+
+### Adaptaciones respecto al enunciado
+
+- El servicio se llama `estimator` (no `ai_service`) y los scripts viven en `scripts/`, que está montado en el contenedor. Se ejecutan desde `estimator/` con `docker compose exec -T estimator python scripts/query_examples.py > output_examples.txt`.
+- La migración `0002_session8_vector_schema` se encadena a la `0001` existente de la Sesión 06, en lugar de crear una migración inicial nueva.
+- Una capa async (`app/persistence/async_database.py`, con asyncpg) convive con la capa síncrona de la Sesión 06 (psycopg). La URL async se deriva de `DATABASE_URL` sustituyendo `+psycopg` por `+asyncpg`.
+- El atributo ORM se llama `metadata_` y se mapea a la columna `metadata`, porque `metadata` es un nombre reservado en SQLAlchemy declarative.
+- El embedder es síncrono y se invoca con `run_in_threadpool` para no bloquear el event loop.
+- `scripts/ingest_sample.py` ingiere los 15 presupuestos de `data/budgets_sample.json` y trata el 409 como "ya ingerido".
+- Limitación conocida: `ix_documents_source_path` no es único, así que dos ingestas concurrentes del mismo `source_path` podrían duplicar el documento. Una restricción `UNIQUE` lo resolvería.
+
+### Observaciones sobre `output_examples.txt`
+
+- Las queries 1 (componente directo) y 2 (reformulación) devuelven el mismo top-3 a distancias similares (~0,41–0,50): los embeddings capturan el significado y no solo las palabras.
+- La query 3 (dominio distinto) no baja de 0,57 y devuelve proyectos parecidos pero irrelevantes (una app de reparto, no de reservas).
+- La query 4 (ambigua) da un ranking plano (0,598–0,620) sin un match dominante.
+- La query 5 (muy específica) da las distancias más altas (0,67–0,70): el corpus no contiene ninguna migración a microservicios con Kubernetes.
+- La diferencia entre resultados relevantes (~0,41) e irrelevantes (~0,57) es estrecha, así que una distancia absoluta no basta para decidir si un resultado es bueno.
