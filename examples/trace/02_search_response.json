@@ -1,0 +1,92 @@
+{
+    "query": "Reuni\u00f3n exploratoria \u2014 sin t\u00edtulo claro todav\u00eda\nCliente: Rub\u00e9n Casta\u00f1o (gerente, Casa Casta\u00f1o \u2014 tienda de productos gourmet)\nConsultor: equipo de estimaci\u00f3n\nFecha: primera toma de contacto\n\n[00:00:08] Consultor: Buenas, Rub\u00e9n. Cu\u00e9ntame, \u00bfqu\u00e9 os ronda por la cabeza?\n\n[00:00:15] Rub\u00e9n: Pues mira, es que llevamos d\u00e1ndole vueltas un tiempo y no s\u00e9 muy bien por d\u00f3nde\nempezar, por eso os hemos llamado. Tenemos la tienda f\u00edsica de toda la vida, la de mi padre, llevamos\ncon ella desde el noventa y dos. Conservas, vinos, aceite, esas cosas. Y claro, vemos que el mundo va\npor otro lado y que hay que dar el salto, pero no tenemos ni idea de tecnolog\u00eda, \u00bfeh?, te lo digo ya.\n\n[00:01:02] Consultor: Sin problema, para eso estamos. \u00bfQu\u00e9 te gustar\u00eda conseguir?\n\n[00:01:09] Rub\u00e9n: A ver, lo ideal ser\u00eda vender por internet, eso seguro. Que la gente entre, vea los\nproductos y compre, \u00bfno? Pero tambi\u00e9n... mira, mi sobrina, que de esto sabe m\u00e1s que yo, me dice que\nlo importante hoy es fidelizar. Que un cliente que repite vale m\u00e1s que diez que vienen una vez. Y yo\npienso, pues igual algo de puntos, o un club, no s\u00e9, que la gente acumule y luego canjee. Eso me\ngustar\u00eda. Aunque tampoco quiero liarlo mucho al principio, \u00bfeh?\n\n[00:02:05] Consultor: Vale. \u00bfY c\u00f3mo te imaginas el d\u00eda a d\u00eda gestion\u00e1ndolo?\n\n[00:02:12] Rub\u00e9n: Pues eso es lo otro. Yo necesito ver qu\u00e9 se vende. Un panel, algo donde yo entre\npor la ma\u00f1ana con el caf\u00e9 y vea los pedidos del d\u00eda, lo que m\u00e1s se mueve, el stock... que ahora lo\nllevo en un cuaderno, te lo juro. Mi mujer me dice que parezco del siglo pasado. Algo visual, con sus\ngr\u00e1ficas, para tomar decisiones. Eso lo veo clar\u00edsimo, lo del panel de control.\n\n[00:03:01] Rub\u00e9n: Ah, y oye, una cosa importante: que la gente pueda pagar con tarjeta, claro. Eso es\nfundamental, que el pago sea f\u00e1cil y seguro, que no se me vayan en el \u00faltimo paso. He o\u00eddo que mucha\ngente llena el carrito y luego no paga, y eso no puede ser.\n\n[00:03:40] Consultor: Totalmente. \u00bfTen\u00e9is volumen previsto, mercados, algo de eso?\n\n[00:03:47] Rub\u00e9n: Uf, pues no sabr\u00eda decirte. Espa\u00f1a de momento, supongo. Aunque un primo en Francia\nme dice que all\u00ed los productos espa\u00f1oles se venden solos, as\u00ed que qui\u00e9n sabe, igual m\u00e1s adelante.\nPero no me hagas mucho caso con eso. Y mira, tambi\u00e9n pensaba... no s\u00e9 si es mucho pedir, pero estar\u00eda\nbien mandar un correo cuando alguien compra, para que sepa que va su pedido. Detalles, \u00bfsabes? Que el\ncliente se sienta atendido como en la tienda de siempre.\n\n[00:04:35] Rub\u00e9n: En fin, que tampoco quiero marearos. Que s\u00e9 que esto es un mundo. Lo que necesito\nes que me dig\u00e1is vosotros, que sois los que sab\u00e9is, qu\u00e9 se puede hacer y m\u00e1s o menos cu\u00e1nto cuesta.\nYo de presupuestos de software ni idea, \u00bfeh? Decidme un n\u00famero y vemos.\n\n[00:05:02] Consultor: Tranquilo, Rub\u00e9n, lo recogemos y te volvemos con una propuesta. Gracias.\n",
+    "k": 5,
+    "search_time_ms": 1004,
+    "results": [
+        {
+            "chunk_id": 16,
+            "document_id": 5,
+            "chunk_type": "budget_component",
+            "content": "[Project: Headless e-commerce storefront with personalized recommendations]\n[Client sector: ecommerce | Year: 2024 | Main tech: node]\n\nComponent: Product catalog API\nDescription: GraphQL catalog API with faceted search, inventory availability and multi-currency pricing backed by Elasticsearch.\nTech stack: node, graphql, elasticsearch\nComplexity: medium\nEstimated hours: 150",
+            "distance": 0.6082954696301268,
+            "metadata": {
+                "year": 2024,
+                "chunk_id": "BUD-2024-005::CATALOG-001",
+                "budget_id": "BUD-2024-005",
+                "complexity": "medium",
+                "component_id": "CATALOG-001",
+                "client_sector": "ecommerce",
+                "estimated_hours": 150,
+                "main_technology": "node"
+            }
+        },
+        {
+            "chunk_id": 17,
+            "document_id": 5,
+            "chunk_type": "budget_component",
+            "content": "[Project: Headless e-commerce storefront with personalized recommendations]\n[Client sector: ecommerce | Year: 2024 | Main tech: node]\n\nComponent: Cart and checkout service\nDescription: Stateless cart service with promotion engine, tax calculation and a checkout orchestration that integrates the payment provider.\nTech stack: node, redis, postgresql\nComplexity: high\nEstimated hours: 140",
+            "distance": 0.6138128095161743,
+            "metadata": {
+                "year": 2024,
+                "chunk_id": "BUD-2024-005::CART-002",
+                "budget_id": "BUD-2024-005",
+                "complexity": "high",
+                "component_id": "CART-002",
+                "client_sector": "ecommerce",
+                "estimated_hours": 140,
+                "main_technology": "node"
+            }
+        },
+        {
+            "chunk_id": 18,
+            "document_id": 5,
+            "chunk_type": "budget_component",
+            "content": "[Project: Headless e-commerce storefront with personalized recommendations]\n[Client sector: ecommerce | Year: 2024 | Main tech: node]\n\nComponent: Personalized recommendations\nDescription: Collaborative-filtering recommendations served from a feature store and exposed as a low-latency API for product and cart pages.\nTech stack: node, redis\nComplexity: medium\nEstimated hours: 110",
+            "distance": 0.6372392309978392,
+            "metadata": {
+                "year": 2024,
+                "chunk_id": "BUD-2024-005::RECO-003",
+                "budget_id": "BUD-2024-005",
+                "complexity": "medium",
+                "component_id": "RECO-003",
+                "client_sector": "ecommerce",
+                "estimated_hours": 110,
+                "main_technology": "node"
+            }
+        },
+        {
+            "chunk_id": 19,
+            "document_id": 5,
+            "chunk_type": "budget_component",
+            "content": "[Project: Headless e-commerce storefront with personalized recommendations]\n[Client sector: ecommerce | Year: 2024 | Main tech: node]\n\nComponent: Storefront PWA\nDescription: Progressive web app storefront consuming the headless APIs with server-side rendering for SEO.\nTech stack: next_js, react\nComplexity: low\nEstimated hours: 60",
+            "distance": 0.6387926562842304,
+            "metadata": {
+                "year": 2024,
+                "chunk_id": "BUD-2024-005::STORE-004",
+                "budget_id": "BUD-2024-005",
+                "complexity": "low",
+                "component_id": "STORE-004",
+                "client_sector": "ecommerce",
+                "estimated_hours": 60,
+                "main_technology": "node"
+            }
+        },
+        {
+            "chunk_id": 27,
+            "document_id": 8,
+            "chunk_type": "budget_component",
+            "content": "[Project: Fashion returns management and resale portal]\n[Client sector: ecommerce | Year: 2023 | Main tech: dotnet]\n\nComponent: Returns portal\nDescription: Self-service returns portal with label generation, reason capture and automatic restock or resale routing.\nTech stack: dotnet, sqlserver\nComplexity: medium\nEstimated hours: 140",
+            "distance": 0.6443924190186967,
+            "metadata": {
+                "year": 2023,
+                "chunk_id": "BUD-2024-008::RET-001",
+                "budget_id": "BUD-2024-008",
+                "complexity": "medium",
+                "component_id": "RET-001",
+                "client_sector": "ecommerce",
+                "estimated_hours": 140,
+                "main_technology": "dotnet"
+            }
+        }
+    ]
+}

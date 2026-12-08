@@ -1,0 +1,6 @@
+model: text-embedding-3-small
+chars: 2854
+dimension: 1536
+norm: 1.00035
+first: 0.00624847412109375
+last: 0.0190277099609375
