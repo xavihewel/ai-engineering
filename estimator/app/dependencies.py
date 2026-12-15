@@ -12,6 +12,7 @@ from app.cache.semantic import EstimationSemanticCache
 from app.config import get_settings
 from app.embedding_pipeline.chunker import JSONStructuralChunker
 from app.embedding_pipeline.embedder import OpenAIEmbedder
+from app.generation.rag.retrieval.reranker import CrossEncoderReranker
 from app.ingestion.catalog import DataCatalog, load_catalog
 from app.ingestion.loaders.filesystem import FileSystemLoader
 from app.ingestion.parsers.registry import ParserRegistry, default_registry
@@ -21,6 +22,12 @@ from app.services.llm_wrapper import LLMWrapper
 from app.sessions.store import SessionStore
 
 log = structlog.get_logger()
+
+
+@lru_cache
+def get_reranker() -> CrossEncoderReranker:
+    """Return the process-wide, lazily loaded reranker."""
+    return CrossEncoderReranker.from_settings()
 
 
 @lru_cache

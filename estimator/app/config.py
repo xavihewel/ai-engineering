@@ -84,6 +84,14 @@ class Settings(BaseSettings):
     # HMAC salt. Stored in env so it can be rotated independently of the code.
     PSEUDONYM_HASH_SALT: str = "change-me-in-prod"
 
+    # --- Session 10: hybrid search + cross-encoder reranking ---
+    # Multilingual cross-encoder (corpus is in Spanish).
+    RERANKER_MODEL: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    RERANKER_ENABLED: bool = False
+    RETRIEVAL_SEARCH_MODE: Literal["vector", "hybrid"] = "vector"
+    RETRIEVAL_CANDIDATE_POOL_SIZE: int = 50  # Per-branch recall width.
+    RRF_K: int = 60  # RRF smoothing constant.
+
     @model_validator(mode="after")
     def validate_at_least_one_api_key(self) -> "Settings":
         """LiteLLM may try either provider via fallback, so we require at least one key."""
