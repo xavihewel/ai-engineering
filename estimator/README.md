@@ -294,3 +294,61 @@ Los resultados de las tres parejas de validación del enunciado están en [`app/
 - La query 4 (ambigua) da un ranking plano (0,598–0,620) sin un match dominante.
 - La query 5 (muy específica) da las distancias más altas (0,67–0,70): el corpus no contiene ninguna migración a microservicios con Kubernetes.
 - La diferencia entre resultados relevantes (~0,41) e irrelevantes (~0,57) es estrecha, así que una distancia absoluta no basta para decidir si un resultado es bueno.
+
+## Sesión 10 — Búsqueda híbrida y reranking
+
+### Punto de partida
+
+La rama `session-10` mencionada en el enunciado no existe en el repositorio público del curso y `lidr/session_10` es la solución oficial. Por ello, `session-10/pre-work` se creó desde `session-09/pre-work` y solo se trajeron de `lidr/session_10` los dos archivos que el enunciado indica como proporcionados: `app/generation/rag/retrieval/reranker.py` (wrapper del cross-encoder) y `verify_reranker.py`. Se añadieron la dependencia `sentence-transformers>=3.0` y el ajuste `RERANKER_MODEL=cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (multilingüe). `verify_reranker`: OK (relevante 2.9526 frente a irrelevante -9.0109).
+
+### Paso 1 — Full-text en PostgreSQL
+
+La migración `0003_session10_fts` añade la columna generada `content_tsv = to_tsvector('english', content) STORED` y el índice GIN `ix_chunks_content_tsv`. Aunque el enunciado dice que los presupuestos están en español, el contenido del corpus está en inglés (por ejemplo, «Project: Mobile banking API...»). Con `spanish`, `pasarela` dio 0 coincidencias y `payment` 4; con `english`, `payments` da 7 (funciona el stemming). La configuración de búsqueda de texto debe coincidir con el idioma del corpus (artículo 3); por eso las consultas del golden set están en inglés.
+
+### Paso 2 — Rama léxica y fusión RRF
+
+`app/search/retrieval.py` contiene `vector_search`, `lexical_search` y `hybrid_search`, y `app/search/fusion.py` implementa `reciprocal_rank_fusion` con `k=RRF_K=60`. La fusión usa posiciones, no puntuaciones, porque la distancia coseno y `ts_rank` no son comparables. El embedding y la consulta léxica se ejecutan concurrentemente con `asyncio.gather`; la consulta vectorial se ejecuta después porque un mismo `AsyncSession` no puede ejecutar dos consultas a la vez.
+
+Como adaptación, `websearch_to_tsquery` unía todos los términos con AND y devolvía 0 resultados para consultas en lenguaje natural («payment gateway for an online store»: `hits=0`, híbrida igual a vectorial). La consulta léxica ahora une con OR los términos normalizados (`plainto_tsquery`, sustituyendo `&` por `|`) y `ts_rank` favorece los chunks que coinciden con más términos. Tras el cambio hubo 10 resultados léxicos y RECON-003 y FRAUD-002 entraron en el top-5.
+
+### Paso 3 — Reranking
+
+Se recupera un conjunto de `RETRIEVAL_CANDIDATE_POOL_SIZE=50` candidatos y después el cross-encoder conserva los `k` mejores (5). El modelo es un singleton y se ejecuta en un hilo de trabajo con `asyncio.to_thread`.
+
+Se puede cambiar la configuración sin modificar código mediante `RETRIEVAL_SEARCH_MODE` (`vector` o `hybrid`) y `RERANKER_ENABLED` (por defecto `false`), o sobrescribirla en cada petición a `POST /search` con `search_mode` y `rerank`. Cuerpos para las cuatro configuraciones:
+
+```json
+{"query": "payment gateway for an online store", "k": 5, "search_mode": "vector", "rerank": false}
+{"query": "payment gateway for an online store", "k": 5, "search_mode": "hybrid", "rerank": false}
+{"query": "payment gateway for an online store", "k": 5, "search_mode": "vector", "rerank": true}
+{"query": "payment gateway for an online store", "k": 5, "search_mode": "hybrid", "rerank": true}
+```
+
+Las líneas corresponden, respectivamente, a A, B, C y D.
+
+### Paso 4 — Golden set y medición
+
+`evals/golden_retrieval_s10.json` contiene cinco consultas: directa, difícil de e-commerce frente a pagos, términos exactos HL7/FHIR, alertas IoT conceptuales y una transcripción larga sobre farmacias. El criterio y los presupuestos relevantes están en el archivo.
+
+Con el stack levantado, se ejecuta en el host desde `estimator/`: `python scripts/measure_retrieval_s10.py`. Se descarta una ejecución de calentamiento y se toma la mediana de tres ejecuciones, usando `search_time_ms` del servidor. La precisión@5 se calcula por posición de chunk con relevancia a nivel de presupuesto. Los resultados sin procesar se guardan en `evals/results_retrieval_s10.json`.
+
+El techo depende de la consulta: con un único presupuesto relevante de 3–4 chunks, la precisión no puede superar 0,6–0,8. El techo medio es 0,84.
+
+| Config | Búsqueda | Reranking | Precision@5 (media) | Latencia mediana (ms) | Rerank mediana (ms) |
+| --- | --- | --- | ---: | ---: | ---: |
+| A | Vectorial | No | 0.80 | 210 | — |
+| B | Híbrida | No | 0.76 | 205 | — |
+| C | Vectorial | Sí | 0.76 | 9690 | 9424 |
+| D | Híbrida | Sí | 0.76 | 9661 | 9373 |
+
+- B solo difiere de A en q4: elimina BUD-2024-015 y añade BUD-2024-003.
+- C y D son idénticas porque el pool de 50 cubre 50 de los 52 chunks.
+- En q2, el reranking elimina la trampa de pagos BUD-2024-003, pero añade BUD-2024-011, también irrelevante; en q4 añade BUD-2024-007.
+- Ninguna configuración recupera BUD-2024-006 para q1, lo que podría indicar sesgo de anotación.
+- La latencia del reranker (~9,4 s para 50 pares en CPU dentro de Docker en un Mac Intel) está muy por encima de las «decenas a pocos cientos de ms» del artículo.
+
+### Paso 5 — Conclusiones
+
+Usaríamos la configuración A (búsqueda vectorial sin reranking). En nuestro golden set obtiene la mejor precision@5 (0,80 frente a un techo alcanzable de 0,84) con una mediana de ~210 ms. La búsqueda híbrida no aporta: las consultas son descripciones conceptuales de proyecto y el corpus (15 presupuestos, 52 chunks, en inglés) apenas tiene identificadores exactos, que es donde el artículo 3 sitúa su ventaja; en q4 incluso cuela un presupuesto irrelevante (0,76). El reranking tampoco justifica su latencia en este caso de uso: añade ~9,4 s por consulta (unas 46 veces la base) en CPU dentro de Docker y no mejora ninguna consulta; en q2 cambia el presupuesto trampa de pagos por otro igual de irrelevante y en q4 pierde un acierto. Con un pool de 50 sobre 52 chunks reordena prácticamente todo el corpus, y la búsqueda vectorial ya deja arriba los relevantes. Con solo 5 consultas, una diferencia de 0,04 equivale a un chunk en una consulta y no es significativa: la conclusión no es que el reranking sea malo, sino que hoy no compensa. Lo dejamos implementado y desactivado por configuración, y lo reevaluaríamos si crece el corpus, si las consultas llegan en castellano o si se reduce su coste (pool más pequeño, textos más cortos o GPU).
+
+

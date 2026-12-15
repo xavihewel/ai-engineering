@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "language_note": "Corpus content is in English, so queries are written in English.",
+  "annotation_criterion": "A budget is relevant if it would be a useful reference to estimate the described project: it shares the product type or at least one core functional module. Binary annotation, done by hand.",
+  "k": 5,
+  "chunks_per_budget": {
+    "BUD-2024-005": 4,
+    "BUD-2024-006": 4,
+    "BUD-2024-009": 4,
+    "BUD-2024-010": 3,
+    "BUD-2024-013": 3,
+    "BUD-2024-015": 3,
+    "BUD-2024-011": 3
+  },
+  "queries": [
+    {"id": "q1_direct_ecommerce", "type": "direct", "query": "Headless online store with product catalog, shopping cart and personalized product recommendations", "relevant_budget_ids": ["BUD-2024-005", "BUD-2024-006"]},
+    {"id": "q2_hard_marketplace_vs_payments", "type": "hard", "query": "Marketplace where multiple vendors sell products, vendor payouts are split automatically and buyers can open disputes", "relevant_budget_ids": ["BUD-2024-006"]},
+    {"id": "q3_exact_terms_fhir", "type": "exact_terms", "query": "HL7 FHIR integration for patient appointment scheduling and telemedicine video consultations", "relevant_budget_ids": ["BUD-2024-009"]},
+    {"id": "q4_conceptual_iot_alerts", "type": "conceptual", "query": "Platform that ingests real-time readings from devices and raises alerts when values cross thresholds", "relevant_budget_ids": ["BUD-2024-010", "BUD-2024-013", "BUD-2024-015"]},
+    {"id": "q5_long_transcript_pharmacy", "type": "long_messy", "query": "We're a chain of pharmacies, we need to keep track of medicine stock in every store, handle electronic prescriptions, get warned before things run out, and also some reporting for the health authority", "relevant_budget_ids": ["BUD-2024-011"]}
+  ]
+}
